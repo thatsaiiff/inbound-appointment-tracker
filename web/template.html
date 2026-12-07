@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An inbound logistics dashboard for fictional warehouse appointments.">
+<title>Inbound Appointment Tracker</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#16213a;background:#f3f6f9;--border:#dbe3ed;--muted:#49617c;--brand:#0c5956}
+*{box-sizing:border-box}body{margin:0}a{color:var(--brand);font-weight:650}main{max-width:1160px;margin:0 auto;padding:2.5rem 1.25rem 3rem}header{padding-bottom:1.5rem;border-bottom:1px solid var(--border)}.eyebrow{text-transform:uppercase;color:var(--brand);font-size:.76rem;font-weight:750;letter-spacing:.1em}h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.1;margin:.35rem 0 .65rem}h2{font-size:1.2rem;margin:0}.sub,p{color:var(--muted);margin:.4rem 0}.links{margin-top:.8rem}.filters{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end;margin:1.2rem 0}label{font-size:.83rem;font-weight:650;min-width:145px;flex:1}select,button{display:block;font:inherit;border:1px solid #9dafc1;border-radius:.4rem;background:white;color:inherit;padding:.45rem .55rem;margin-top:.22rem;min-height:40px}select{width:100%}button{cursor:pointer;font-weight:650}:focus-visible{outline:3px solid #077f7b;outline-offset:2px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin-bottom:1rem}.card,.panel{background:#fff;border:1px solid var(--border);border-radius:.65rem}.card{padding:.8rem}.card span{display:block;font-size:.83rem;font-weight:650;color:var(--muted)}.card strong{display:block;font-size:1.6rem;margin-top:.1rem}.panel{margin-top:1rem;overflow:hidden}.panel-head{padding:.8rem 1rem}.panel-head p{font-size:.87rem}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;min-width:570px;font-size:.85rem}th,td{padding:.55rem .85rem;border-top:1px solid #e2eaf2}th{white-space:nowrap;background:#f7f9fc}td{vertical-align:top}tr:nth-child(even) td{background:#fbfdff}.badge{display:inline-block;padding:.1rem .45rem;border-radius:.28rem;font-weight:650;white-space:nowrap;color:#34465c;background:#edf1f5}.late{color:#794200;background:#fff2dc}.overdue{color:#8d2832;background:#fdebf0}.ontime{color:#0d5c58;background:#e4f3ee}.empty{padding:.7rem 1rem}.foot{font-size:.83rem;margin-top:1rem}@media(max-width:640px){main{padding:1.4rem .8rem}.cards{grid-template-columns:repeat(2,1fr)}label{min-width:135px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<span class="eyebrow">Logistics portfolio demo · synthetic data</span>
+<h1>Inbound Appointment Tracker</h1>
+<p>Find late arrivals and overdue appointments that still need follow-up.</p>
+<p id="snapshot"></p>
+<a class="links" href="https://github.com/thatsaiiff/inbound-appointment-tracker">GitHub source, Excel workbook and SQL</a>
+</header>
+<form class="filters" aria-label="Filter appointments" id="filters">
+<label for="vendor">Vendor<select id="vendor"><option value="">All vendors</option></select></label>
+<label for="site">Facility<select id="site"><option value="">All facilities</option></select></label>
+<label for="classification">Classification<select id="classification"><option value="">All classifications</option></select></label>
+<button type="reset">Reset filters</button>
+</form>
+<section class="cards" aria-label="Appointment metrics" aria-live="polite">
+<div class="card"><span>Appointments</span><strong id="total">–</strong></div>
+<div class="card"><span>Late arrivals</span><strong id="late">–</strong></div>
+<div class="card"><span>Overdue open</span><strong id="overdue">–</strong></div>
+<div class="card"><span>On-time rate</span><strong id="rate">–</strong></div>
+</section>
+<section class="panel" aria-labelledby="vendor-summary">
+<div class="panel-head"><h2 id="vendor-summary">Vendor summary</h2><p>Metrics reflect the filters above. On-time rate excludes open and cancelled appointments.</p></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Vendor summary table"><table><thead><tr><th scope="col">Vendor</th><th scope="col">Total</th><th scope="col">Arrivals</th><th scope="col">Late arrivals</th><th scope="col">Overdue open</th><th scope="col">On-time rate</th></tr></thead><tbody id="vendors"></tbody></table></div>
+</section>
+<section class="panel" aria-labelledby="appointment-list">
+<div class="panel-head"><h2 id="appointment-list">Appointments</h2><p id="count" aria-live="polite"></p></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Appointments table"><table><thead><tr><th scope="col">ID</th><th scope="col">Vendor</th><th scope="col">Facility</th><th scope="col">Scheduled (IST)</th><th scope="col">Check-in (IST)</th><th scope="col">Classification</th><th scope="col">Exception note</th></tr></thead><tbody id="appointments"></tbody></table></div>
+</section>
+<p class="foot">All records are fictional. This dashboard does not connect to Amazon, notify anyone, or schedule shipments.</p>
+<noscript><p>Enable JavaScript to filter the demo, or open the Excel workbook from the GitHub link above.</p></noscript>
+</main>
+<script id="tracker-data" type="application/json">__TRACKER_DATA__</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const {config,rows} = JSON.parse(el('tracker-data').textContent);
+el('snapshot').textContent = 'Snapshot: ' + config.as_of + ' IST · ' + config.grace_minutes + '-minute grace period';
+const vendorNames = new Map(rows.map(r=>[r.vendor_id,r.vendor_name]));
+for (const [id,name] of [...vendorNames].sort()) el('vendor').add(new Option(name+' ('+id+')',id));
+for (const s of [...new Set(rows.map(r=>r.site))].sort()) el('site').add(new Option(s,s));
+for (const c of ['Overdue open','Late arrival','On-time arrival','Open not due','Cancelled']) el('classification').add(new Option(c,c));
+const percent = new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1,minimumFractionDigits:1});
+function metrics(list) {
+  let on=0, late=0, overdue=0;
+  for (const r of list) {
+    if (r.classification==='On-time arrival') on++;
+    if (r.classification==='Late arrival') late++;
+    if (r.classification==='Overdue open') overdue++;
+  }
+  return [list.length,on+late,late,overdue,on+late ? percent.format(on/(on+late)) : '—'];
+}
+function makeRow(items) {
+  const tr=document.createElement('tr');
+  for (const item of items) {
+    const td=document.createElement('td');
+    if (typeof item==='object') td.append(item); else td.textContent=item;
+    tr.append(td);
+  }
+  return tr;
+}
+function emptyRow(cols) {
+  const row=makeRow(['No matching appointments.']);
+  row.firstChild.colSpan=cols;
+  row.firstChild.className='empty';
+  return row;
+}
+function draw() {
+  const v=el('vendor').value,s=el('site').value,c=el('classification').value;
+  const shown=rows.filter(r=>(!v||r.vendor_id===v)&&(!s||r.site===s)&&(!c||r.classification===c));
+  const [n,,late,overdue,rate]=metrics(shown);
+  for (const [id,value] of Object.entries({total:n,late,overdue,rate})) el(id).textContent=value;
+  el('count').textContent=n+' of '+rows.length+' appointments shown';
+  const byVendor=new Map();
+  for (const row of shown) {
+    if (!byVendor.has(row.vendor_id)) byVendor.set(row.vendor_id,[]);
+    byVendor.get(row.vendor_id).push(row);
+  }
+  el('vendors').replaceChildren(...(n?[...byVendor].sort().map(([id,list])=>makeRow([vendorNames.get(id),...metrics(list)])):[emptyRow(6)]));
+  el('appointments').replaceChildren(...(n?shown.map(r=>{
+    const badge=document.createElement('span');
+    const code={'Late arrival':'late','Overdue open':'overdue','On-time arrival':'ontime'}[r.classification]||'';
+    badge.className='badge '+code;
+    badge.textContent=r.classification;
+    return makeRow([r.appointment_id,r.vendor_name,r.site,r.scheduled_at,r.arrived_at||'—',badge,r.exception_reason||'—']);
+  }):[emptyRow(7)]));
+}
+const filters=el('filters');
+filters.addEventListener('change',draw);
+filters.addEventListener('reset',()=>setTimeout(draw,0));
+draw();
+</script>
+</body>
+</html>
