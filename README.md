@@ -12,6 +12,21 @@ In the [live browser dashboard](https://inbound-appointment-tracker.vercel.app/)
 2. Go to **Appointments**. Filter **Vendor ID** to `V04` and **Classification** to **Overdue open**. Find `A0094` at `FC-A`. Its scheduled time was 3 Dec at 14:00 IST and the sample says **No check-in**.
 3. In a real shift, confirm the carrier's status. If they missed the appointment, check with the site for a new dock slot. The workbook flags the exception; it does not contact anyone or rebook shipments.
 
+## Dock scheduling practice
+
+Open the [Dock Scheduling Lab](https://inbound-appointment-tracker.vercel.app/dock-lab.html). Review the shipment’s facility, dock type, estimated time of arrival (ETA), unloading duration, paperwork and finish-by cutoff before picking a slot. All eight slots and four requests are fictional and act only within the browser tab.
+
+| Case | Try this | What to learn |
+|---|---|---|
+| TR-101: new inbound request | Book A1 (09:30 at FC-A). Try A2 first to see the double-booking guard. | A request is not a confirmed appointment; check availability and fit first. |
+| TR-102: carrier running late | Try blocked A3, then rebook to A4 (11:30). | A2 remains booked until a valid replacement is recorded. A successful rebook frees A2. |
+| TR-103: missing paperwork | Try A5, then hold for missing paperwork. | A compatible time does not override missing documents. Ask the vendor for the missing paperwork and recheck capacity. |
+| TR-104: no suitable capacity | Try short A6 or late A7, then hold for no suitable capacity. | Escalate to the site scheduler. Do not promise an unapproved facility or dispatch an unnecessary trip. |
+
+After a successful decision, read the decision log. On a real shift, only confirm the slot after agreement with the appropriate site and carrier contacts. The lab does not send messages, book real freight, estimate savings, or represent Amazon’s process.
+
+Run locally from the repository root: `python -m http.server --directory public`, then visit `http://localhost:8000/dock-lab.html`. Run the dependency-free scheduling tests with `node --test tests/dock-lab.test.cjs`.
+
 ## How the counts work
 
 - **Late arrival:** An actual check-in more than 15 minutes after the scheduled time.

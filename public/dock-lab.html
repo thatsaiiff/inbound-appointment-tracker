@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Practise matching fictional inbound freight requests to dock slots, rebooking, and handling exceptions.">
+<title>Dock Scheduling Lab · Inbound Appointment Tracker</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#17243b;background:#f3f6f9;--border:#dbe3ed;--muted:#465f77;--brand:#105b57}*{box-sizing:border-box}body{margin:0}main{max-width:1020px;padding:2rem 1rem 3rem;margin:auto}h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.35rem 0 .65rem}h2{font-size:1.2rem;margin:0 0 .55rem}p{margin:.3rem 0 .9rem}.eyebrow{text-transform:uppercase;letter-spacing:.09em;color:var(--brand);font-size:.77rem;font-weight:750}.nav{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.2rem}a{font-weight:670;color:var(--brand)}.panel{border:1px solid var(--border);border-radius:.65rem;background:#fff;padding:1rem;margin-top:1rem}.note{color:var(--muted)}label{display:block;font-weight:700;font-size:.9rem}select,button{font:inherit;border:1px solid #8498a9;border-radius:.4rem;background:white;color:inherit;padding:.42rem .55rem;min-height:42px}select{display:block;width:100%;margin-top:.2rem}button{font-weight:700;cursor:pointer}.primary{background:var(--brand);color:white;border-color:var(--brand)}:focus-visible{outline:3px solid #20776c;outline-offset:2px}#brief{margin-top:.65rem}.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:.65rem 0 0}.facts div{border:1px solid var(--border);border-radius:.35rem;padding:.4rem .5rem}.facts dt{font-size:.78rem;color:var(--muted)}.facts dd{margin:0;font-weight:700}.actions{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.action{display:flex;flex-wrap:wrap;gap:.45rem;align-items:end}.action label{flex:1;min-width:137px}.scroll{overflow:auto}.scroll table{width:100%;min-width:540px;border-collapse:collapse;font-size:.9rem;text-align:left}.scroll th,.scroll td{border-bottom:1px solid var(--border);padding:.5rem;vertical-align:top}.scroll th{background:#f3f6f9}#feedback{min-height:1.5em;font-weight:650;color:#173c4e;margin:.7rem 0 0}h2#activity-title{margin-top:1rem}#activity{padding-left:1.5rem;margin:.3rem 0 1rem}#activity li{margin:.3rem 0}.fine{font-size:.84rem}@media(max-width:620px){main{padding:1.1rem .75rem 2rem}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<nav class="nav" aria-label="Project links"><a href="index.html">← Inbound tracker</a><a href="https://github.com/thatsaiiff/inbound-appointment-tracker">GitHub source and walkthrough</a></nav>
+<header>
+<p class="eyebrow">Training simulator · synthetic freight data</p>
+<h1>Dock Scheduling Lab</h1>
+<p>Practise what happens after you spot an appointment exception. Check the carrier’s estimated time of arrival (ETA), dock type, unloading time, paperwork and cutoff, then book a slot or record a hold.</p>
+<p class="note fine">One fictional planning day. All times are IST. These decisions affect only this session and reset on reload. No shipment is booked, dispatched or contacted.</p>
+</header>
+<section class="panel" aria-labelledby="case-title">
+<h2 id="case-title">1. Choose a shipment</h2>
+<label for="case">Practice case</label><select id="case"></select>
+<p id="brief"></p><dl id="facts" class="facts"></dl>
+</section>
+<section class="panel" aria-labelledby="slots-title">
+<h2 id="slots-title">2. Check dock capacity</h2>
+<p class="note fine">A time can be available without fitting this shipment. Use only its approved facility; a replacement must fit before you release the old slot.</p>
+<div class="scroll" role="region" aria-label="Dock schedule" tabindex="0"><table>
+<thead><tr><th scope="col">Slot</th><th scope="col">Facility / dock</th><th scope="col">Window (IST)</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+<tbody id="slots"></tbody></table></div>
+</section>
+<section class="panel" aria-labelledby="decide-title">
+<h2 id="decide-title">3. Record your decision</h2>
+<div class="actions">
+<div class="action"><label for="slot">Dock slot<select id="slot"><option value="">Choose a slot</option></select></label><button type="button" class="primary" id="book">Book or rebook</button></div>
+<div class="action"><label for="hold-reason">Reason to hold<select id="hold-reason"><option value="">Choose a reason</option><option value="documents">Missing paperwork</option><option value="capacity">No suitable capacity</option><option value="carrier">Unconfirmed carrier ETA</option></select></label><button type="button" id="hold">Hold request</button></div>
+</div>
+<p id="feedback" role="status"></p>
+<h2 id="activity-title">Decision log</h2>
+<ol id="activity" aria-labelledby="activity-title"></ol>
+<button type="button" id="reset">Reset practice</button>
+</section>
+<p class="note fine">Operational takeaway: an approved replacement can avoid an unnecessary trip. If no slot fits, check with the site scheduler first; do not promise capacity or reroute the carrier on your own.</p>
+<noscript><p>This practice lab requires JavaScript. See the GitHub walkthrough for all four scenarios.</p></noscript>
+</main>
+<script id="dock-lab-script">
+function dockLab() {
+  const slots = [
+    ['A1','FC-A','D01','09:30','Dry',45],
+    ['A2','FC-A','D01','10:30','Dry',45],
+    ['A3','FC-A','D02','10:30','Dry',45,'Dock maintenance'],
+    ['A4','FC-A','D01','11:30','Dry',45],
+    ['A5','FC-A','D03','11:30','Temperature-controlled',45],
+    ['A6','FC-A','D01','12:30','Dry',30],
+    ['A7','FC-A','D01','14:00','Dry',45],
+    ['B1','FC-B','D01','11:30','Dry',45],
+  ].map(([id,facility,dock,time,kind,mins,blocked])=>({id,facility,dock,time,kind,mins,blocked}));
+  const shipments = [
+    ['TR-101','New inbound request','Dry',45,'09:15','12:15',true,'The carrier confirmed a 09:15 ETA and the shipment paperwork is ready. Find a suitable dock appointment.'],
+    ['TR-102','Carrier running late','Dry',45,'10:50','12:15',true,'The carrier will miss its 10:30 appointment. Find a new slot without giving up the old one before a replacement is secured.'],
+    ['TR-103','Missing shipment paperwork','Temperature-controlled',45,'11:00','13:30',false,'The vendor asks for a refrigerated dock appointment, but the paperwork is missing. Do not promise a slot before the information is cleared.'],
+    ['TR-104','No capacity before cutoff','Dry',45,'11:55','13:30',true,'The carrier can arrive at 11:55. The shipment must finish by 13:30. A slot at another facility is not approval to reroute.'],
+  ].map(([id,name,kind,mins,eta,cutoff,docs,scenario])=>({id,name,facility:'FC-A',kind,mins,eta,cutoff,docs,scenario}));
+  const initial = () => ({bookings:{A2:'TR-102'},holds:{},log:[]});
+  const minute = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
+  const formatTime = value => String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
+  const bookedSlot = (state,id) => Object.keys(state.bookings).find(slot => state.bookings[slot]===id);
+  function slotIssue(state,shipment,slot,allowCurrent=false) {
+    if (!slot) return 'Choose a dock slot first.';
+    if (slot.facility!==shipment.facility) return 'Wrong facility. Do not reroute a shipment without site approval.';
+    if (slot.blocked) return 'Slot blocked: '+slot.blocked+'.';
+    if (state.bookings[slot.id] && state.bookings[slot.id]!==shipment.id) return 'Slot already booked by '+state.bookings[slot.id]+'. Choose another slot.';
+    if (!allowCurrent && state.bookings[slot.id]===shipment.id) return 'This is already the shipment’s booking. Choose a different slot to rebook.';
+    if (slot.kind!==shipment.kind) return 'Dock type does not match the shipment type.';
+    if (slot.mins<shipment.mins) return 'Slot is too short for the planned unloading time.';
+    if (minute(slot.time)<minute(shipment.eta)) return 'The appointment starts before the carrier’s estimated arrival.';
+    if (minute(slot.time)+shipment.mins>minute(shipment.cutoff)) return 'Unloading would finish after the shipment cutoff.';
+    return '';
+  }
+  function book(state,id,slotId) {
+    const shipment=shipments.find(item=>item.id===id);
+    if (!shipment) return {ok:false,message:'Choose a shipment first.'};
+    if (!shipment.docs) return {ok:false,message:'Paperwork not cleared. Hold the request and ask the vendor for it before booking.'};
+    const slot=slots.find(item=>item.id===slotId);
+    const issue=slotIssue(state,shipment,slot);
+    if(issue) return {ok:false,message:issue+' No booking was changed.'};
+    const prev=bookedSlot(state,id);
+    if(prev) delete state.bookings[prev];
+    state.bookings[slot.id]=id;
+    delete state.holds[id];
+    const kind=prev?'Rebooked':'Booked';
+    state.log.push(kind+' '+id+' '+(prev?'from '+prev+' ':'')+'at '+slot.id+' ('+slot.time+' IST). Confirm the updated slot with the site and carrier.');
+    return {ok:true,message:kind+' '+id+' for '+slot.time+' IST at '+slot.facility+' / '+slot.dock+'.'};
+  }
+  function hold(state,id,reason) {
+    const shipment=shipments.find(item=>item.id===id);
+    if (!shipment) return {ok:false,message:'Choose a shipment first.'};
+    const chosen={
+      documents:'Awaiting paperwork: ask the vendor for the missing documents, then recheck a suitable dock window.',
+      capacity:'Capacity exception: ask the site scheduler for an approved alternative before giving any confirmation.',
+      carrier:'Carrier confirmation: verify the carrier’s ETA before deciding whether to rebook.'
+    }[reason];
+    if(!chosen) return {ok:false,message:'Choose a hold reason first.'};
+    if (!shipment.docs && reason!=='documents') return {ok:false,message:'Start with the known blocker: missing shipment paperwork.'};
+    if (shipment.docs && (reason==='documents' || reason==='capacity' && slots.some(slot=>!slotIssue(state,shipment,slot,true)))) return {ok:false,message:'That blocker does not match this case. Check the shipment details and available slots again.'};
+    if (shipment.docs && reason==='carrier') return {ok:false,message:'The carrier already provided an ETA in this case. Check capacity before holding.'};
+    if (state.holds[id]===reason) return {ok:false,message:id+' is already on hold for this reason.'};
+    state.holds[id]=reason;
+    state.log.push('Held '+id+'. '+chosen+(bookedSlot(state,id)?' Existing slot unchanged.':' No appointment promised.'));
+    return {ok:true,message:'Held '+id+'. '+chosen};
+  }
+  return {slots,shipments,initial,minute,formatTime,bookedSlot,book,hold};
+}
+function dockUi(lab, doc) {
+  const el=id=>doc.getElementById(id);
+  const node=(type,value)=>{const n=doc.createElement(type);n.textContent=value;return n;};
+  const option=(value,label)=>{const n=node('option',label);n.value=value;return n;};
+  let state=lab.initial();
+  for(const item of lab.shipments) el('case').append(option(item.id,item.id+' · '+item.name));
+  for(const s of lab.slots) el('slot').append(option(s.id,s.id+' · '+s.time+' · '+s.facility+' / '+s.dock));
+  function draw(){
+    const request=lab.shipments.find(s=>s.id===el('case').value)||lab.shipments[0];
+    const current=lab.bookedSlot(state,request.id);
+    el('brief').textContent=request.scenario;
+    const facts=[
+      ['Facility',request.facility],['Dock type',request.kind],['Unload time',request.mins+' min'],
+      ['Carrier ETA',request.eta+' IST'],['Must finish by',request.cutoff+' IST'],['Paperwork',request.docs?'Ready':'Missing'],
+      ['Current booking',current||'None'],['Hold',state.holds[request.id]?{documents:'Awaiting paperwork',capacity:'No suitable capacity',carrier:'Awaiting carrier ETA'}[state.holds[request.id]]:'None']
+    ];
+    el('facts').replaceChildren(...facts.map(([key,value])=>{const n=doc.createElement('div');n.append(node('dt',key),node('dd',value));return n;}));
+    el('slots').replaceChildren(...lab.slots.map(s=>{
+      const r=doc.createElement('tr');
+      [s.id,s.facility+' / '+s.dock,s.time+'–'+lab.formatTime(lab.minute(s.time)+s.mins),s.kind,
+        s.blocked?'Blocked · '+s.blocked:state.bookings[s.id]?'Booked · '+state.bookings[s.id]:'Available'].forEach(v=>r.append(node('td',v)));
+      return r;
+    }));
+    el('activity').replaceChildren(...(state.log.length?state.log:['No changes yet.']).map(log=>node('li',log)));
+  }
+  function result(outcome){el('feedback').textContent=outcome.message;draw();}
+  el('case').addEventListener('change',()=>{el('feedback').textContent='';el('slot').value='';el('hold-reason').value='';draw();});
+  el('book').addEventListener('click',()=>result(lab.book(state,el('case').value,el('slot').value)));
+  el('hold').addEventListener('click',()=>result(lab.hold(state,el('case').value,el('hold-reason').value)));
+  el('reset').addEventListener('click',()=>{state=lab.initial();el('case').value=lab.shipments[0].id;el('slot').value='';el('hold-reason').value='';result({message:'Practice reset.'});});
+  draw();
+}
+dockUi(dockLab(),document);
+</script>
+</body>
+</html>
