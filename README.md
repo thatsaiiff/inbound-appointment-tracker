@@ -6,7 +6,7 @@ Use the browser dashboard or Excel workbook to find inbound shipments that misse
 
 ## Try it
 
-In the browser dashboard, filter to **Dune (V04)** and **Overdue open** to see the same six appointments. To run the dashboard locally, start `python -m http.server --directory public` from the repository root.
+In the [live browser dashboard](https://inbound-appointment-tracker.vercel.app/), filter to **Dune (V04)** and **Overdue open** to see the same six appointments. To run the dashboard locally, start `python -m http.server --directory public` from the repository root.
 
 1. Open the [Excel workbook](outputs/Inbound_Appointment_Tracker.xlsx) and go to **Dashboard**. In the sample, Dune has six overdue appointments, the most of any vendor.
 2. Go to **Appointments**. Filter **Vendor ID** to `V04` and **Classification** to **Overdue open**. Find `A0094` at `FC-A`. Its scheduled time was 3 Dec at 14:00 IST and the sample says **No check-in**.
